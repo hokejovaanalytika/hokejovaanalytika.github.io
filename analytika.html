@@ -124,6 +124,9 @@
     .hl-souhra-txt b{color:var(--text);}
     .toggle button{background:transparent;border:none;color:var(--text-dim);font-family:var(--font-main);font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;}
     .toggle button.active{background:var(--teal);color:#fff;}
+    /* (30. 11.) legenda grafu kilometrů se 4 díly (s Ligou mistrů) — v HTML, ať se na telefonu zalomí do dvou řádků */
+    .cest-leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:11px;color:var(--text-dim);margin:4px 0 0;}
+    .cest-leg span{white-space:nowrap;} .cest-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
     /* (29. 10.) ⚖️ Hodnota gólu (Clutch) */
     .hg-tym{display:block;font-size:11px;color:var(--text-faint);font-weight:400;}
     .tbl td.hg-nej{text-align:left;font-family:var(--font-main);font-size:12px;white-space:normal;min-width:190px;}
@@ -775,11 +778,15 @@
     <div class="intro">
       <h1>Cestovní zátěž</h1>
       <p>Kolik kilometrů tým za sezónu najezdí a kolik hodin stráví v autobuse. Rozpis je známý dopředu, takže jde spočítat celá sezóna — a sledovat, komu zbývá to nejtěžší. Vzdálenosti po silnici mezi zimními stadiony, dva venkovní zápasy krátce po sobě se berou jako jeden zájezd bez návratu domů.</p>
+      <p id="cest-lm-pozn" style="display:none"></p>
     </div>
+
+    <div class="toggle" id="cest-toggle" style="display:none"><button data-cest="lm" class="active">S Ligou mistrů</button><button data-cest="bez">Bez Ligy mistrů</button></div>
 
     <div class="card">
       <div class="card-title">Kilometry za sezónu</div>
-      <div class="card-sub">Tmavá část = už najeto, světlá = ještě čeká. Celkové číslo je dané rozpisem, mění se jen poměr.</div>
+      <div class="card-sub" id="cest-km-sub">Tmavá část = už najeto, světlá = ještě čeká. Celkové číslo je dané rozpisem, mění se jen poměr.</div>
+      <div class="cest-leg" id="cest-km-leg" style="display:none"></div>
       <div class="chart-wrap-tall" id="c-cest-km"></div>
     </div>
 
@@ -794,14 +801,15 @@
       <div class="card-sub">Co znamenají sloupce:</div>
       <dl class="cest-defs">
         <dt>Ø na zápas</dt><dd>kilometry za sezónu děleno počtem venkovních zápasů</dd>
-        <dt>Nejdelší přesun</dt><dd>nejdelší jednotlivá cesta autobusem v sezóně — z domova, domů, nebo mezi dvěma venkovními zápasy</dd>
-        <dt>Přesuny 300+</dt><dd>kolik jednotlivých cest autobusem je delších než 300 km (cesta tam a cesta zpět se počítají zvlášť)</dd>
+        <dt id="dt-cest-lm" style="display:none">LM navíc</dt><dd id="dd-cest-lm" style="display:none"></dd>
+        <dt>Nejdelší přesun</dt><dd id="dd-cest-nej">nejdelší jednotlivá cesta autobusem v sezóně — z domova, domů, nebo mezi dvěma venkovními zápasy</dd>
+        <dt>Přesuny 300+</dt><dd id="dd-cest-300">kolik jednotlivých cest autobusem je delších než 300 km (cesta tam a cesta zpět se počítají zvlášť)</dd>
         <dt>Zájezdy</dt><dd>kolikrát tým vyrazí z domova na dva nebo víc venkovních zápasů za sebou a mezi nimi nejede domů. Domů se nejede, když mezi venkovními zápasy jsou nejvýš 2 dny.</dd>
         <dt>Přímo k soupeři</dt><dd>kolikrát jede autobus rovnou od jednoho soupeře k dalšímu, bez zastávky doma (zájezd na 3 zápasy = 2 takové přejezdy)</dd>
         <dt>Úspora</dt><dd>kolik kilometrů tým díky zájezdům neujede oproti tomu, kdyby se po každém venkovním zápase vracel domů</dd>
       </dl>
       <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>#</th><th>Tým</th><th>Km celkem</th><th>Hodin</th><th>Najeto</th><th>Zbývá</th><th>Ø na zápas</th><th>Nejdelší přesun</th><th title="Jednotlivé cesty autobusem delší než 300 km">Přesuny 300+</th><th title="Dva a víc venkovních zápasů za sebou bez návratu domů">Zájezdy</th><th title="Přejezdy rovnou od jednoho soupeře k dalšímu">Přímo k soupeři</th><th title="Kilometry ušetřené zájezdy">Úspora</th></tr></thead>
+        <thead><tr><th>#</th><th>Tým</th><th>Km celkem</th><th>Hodin</th><th>Najeto</th><th>Zbývá</th><th id="th-cest-lm" style="display:none" title="O kolik kilometrů víc kvůli evropským zápasům">LM navíc</th><th>Ø na zápas</th><th>Nejdelší přesun</th><th title="Jednotlivé cesty autobusem delší než 300 km">Přesuny 300+</th><th title="Dva a víc venkovních zápasů za sebou bez návratu domů">Zájezdy</th><th title="Přejezdy rovnou od jednoho soupeře k dalšímu">Přímo k soupeři</th><th title="Kilometry ušetřené zájezdy">Úspora</th></tr></thead>
         <tbody id="t-cestovani"><tr><td colspan="12"><div class="loading"><div class="spinner"></div> Načítám...</div></td></tr></tbody>
       </table></div>
     </div>
@@ -2028,39 +2036,81 @@ function engChart(d){
 /* ══ CESTOVNÍ ZÁTĚŽ ══════════════════════════════════════════ */
 const cestNames = () => (CEST && CEST.tymy) ? CEST.tymy.map(t=>t.Tym_clean) : [];
 const cestKm = v => (v==null||isNaN(v)) ? '—' : Math.round(v).toLocaleString('cs-CZ');
+// (30. 11.) přepínač Liga mistrů: tymy = jen extraliga, tymy_lm = i s evropskými zápasy (build.R)
+let CEST_LM = true;
+const cestMaLm = () => !!(CEST && Array.isArray(CEST.tymy_lm) && CEST.tymy_lm.length);
+const cestLmZap = () => CEST_LM && cestMaLm();
+const cestSoutez = () => (CEST && CEST.lm && CEST.lm.soutez) || 'Liga mistrů';
+const cestZkr = () => cestSoutez()==='Liga mistrů' ? 'LM' : cestSoutez();
+const CEST_TXT = {};   // původní texty vysvětlivek (režim jen extraliga)
 
 function renderCestovani(){
   renderInsights('insight-cestovani', INS_CEST, cestNames());
-  const d = (CEST && CEST.tymy) ? CEST.tymy : [];
-  if(!d.length){
+  const d0 = (CEST && CEST.tymy) ? CEST.tymy : [];
+  if(!d0.length){
     console.warn('cestovani.json chybí — zkontroluj, že vzdalenosti.csv leží v projektu.');
     panelZamkni('panel-cestovani','Tahle karta potřebuje tabulku vzdáleností mezi stadiony.');
     return;
   }
   panelOdemkni('panel-cestovani');
-  cestKmChart(d); cestZbyvaChart(d); cestTabulka(d);
+  const tg=document.getElementById('cest-toggle');
+  if(cestMaLm()){
+    tg.style.display='';
+    const sv=cestSoutez();
+    tg.querySelector('[data-cest="lm"]').textContent = sv==='Liga mistrů' ? 'S Ligou mistrů' : 'S evropskými zápasy';
+    tg.querySelectorAll('button').forEach(b=>{ b.onclick=()=>{ CEST_LM = b.dataset.cest==='lm'; cestKresli(); }; });
+    const pz=document.getElementById('cest-lm-pozn'); pz.style.display='';
+    pz.textContent=`${sv==='Liga mistrů'?'Zápasy Ligy mistrů':'Evropské zápasy'} (${(CEST.lm.tymy||[]).join(', ')}) jsou podle ručně vedené tabulky — na delší cesty týmy létají, takže přibude hodně kilometrů, ale málo hodin. Přepínačem je můžeš vypnout a porovnat jen extraligu.`;
+  } else tg.style.display='none';
+  cestKresli();
 }
 
-function cestKmChart(d){
+function cestKresli(){
+  const lm=cestLmZap(), d=lm?CEST.tymy_lm:CEST.tymy;
+  document.querySelectorAll('#cest-toggle button').forEach(b=>b.classList.toggle('active',(b.dataset.cest==='lm')===lm));
+  ['dd-cest-nej','dd-cest-300'].forEach(id=>{ const el=document.getElementById(id); if(!(id in CEST_TXT)) CEST_TXT[id]=el.textContent; });
+  document.getElementById('dd-cest-nej').textContent = lm ? 'nejdelší jednotlivá cesta v sezóně (v evropských zápasech i letecky) — z domova, domů, nebo mezi dvěma venkovními zápasy' : CEST_TXT['dd-cest-nej'];
+  document.getElementById('dd-cest-300').textContent = lm ? 'kolik jednotlivých cest je delších než 300 km, včetně letů (cesta tam a cesta zpět se počítají zvlášť)' : CEST_TXT['dd-cest-300'];
+  ['dt-cest-lm','dd-cest-lm','th-cest-lm'].forEach(id=>document.getElementById(id).style.display=lm?'':'none');
+  document.getElementById('dd-cest-lm').textContent=`o kolik kilometrů víc tým kvůli evropským zápasům urazí proti rozpisu jen s extraligou (v závorce hodin na cestách navíc)`;
+  document.getElementById('cest-km-sub').textContent = lm
+    ? `Tmavá část = už najeto, světlá = ještě čeká, zlatě cesty na zápasy ${cestSoutez()==='Liga mistrů'?'Ligy mistrů':'evropských pohárů'}. Celkové číslo je dané rozpisem, mění se jen poměr.`
+    : 'Tmavá část = už najeto, světlá = ještě čeká. Celkové číslo je dané rozpisem, mění se jen poměr.';
+  cestKmChart(d,lm); cestZbyvaChart(d,lm); cestTabulka(d,lm);
+}
+
+function cestKmChart(d,lm){
   const q=[...d].sort((a,b)=>a.Km_celkem-b.Km_celkem);   // nejvíc nahoře
-  const y=q.map(t=>t.Tym_clean);
-  Plotly.newPlot('c-cest-km',[
-    {type:'bar',orientation:'h',name:'Najeto',y,x:q.map(t=>t.Km_najeto),marker:{color:'#2A8B8B'},
-     hoverinfo:'text',hovertext:q.map(t=>`${t.Tym_clean}<br>Najeto: ${cestKm(t.Km_najeto)} km (${f1(t.Podil_najeto)} %)<br>${f1(t.Hod_najeto)} h v autobuse`)},
-    {type:'bar',orientation:'h',name:'Zbývá',y,x:q.map(t=>t.Km_zbyva),marker:{color:'rgba(42,139,139,0.28)'},
-     text:q.map(t=>cestKm(t.Km_celkem)+' km'),textposition:'outside',cliponaxis:false,
-     textfont:{family:'JetBrains Mono',size:9,color:'#8FA3B0'},
-     hoverinfo:'text',hovertext:q.map(t=>`${t.Tym_clean}<br>Zbývá: ${cestKm(t.Km_zbyva)} km<br>Celkem za sezónu: ${cestKm(t.Km_celkem)} km · ${Math.round(t.Hod_celkem)} h`)}
-  ],Object.assign({},BASE_LAYOUT,{
-    barmode:'stack',margin:{l:125,r:70,t:34,b:42},
+  const y=q.map(t=>t.Tym_clean), Z=cestZkr();
+  const lmN=t=>lm?Math.max(0,+t.Km_lm_cesty_najeto||0):0, lmZ=t=>lm?Math.max(0,+t.Km_lm_cesty_zbyva||0):0;
+  const hodTx=lm?'h na cestách':'h v autobuse';
+  const tr=[
+    {type:'bar',orientation:'h',name:'Najeto',y,x:q.map(t=>t.Km_najeto-lmN(t)),marker:{color:'#2A8B8B'},
+     hoverinfo:'text',hovertext:q.map(t=>`${t.Tym_clean}<br>Najeto: ${cestKm(t.Km_najeto)} km (${f1(t.Podil_najeto)} %)${lmN(t)>0?`<br>z toho ${Z}: ${cestKm(lmN(t))} km`:''}<br>${f1(t.Hod_najeto)} ${hodTx}`)}];
+  if(lm) tr.push({type:'bar',orientation:'h',name:`Najeto ${Z}`,y,x:q.map(lmN),marker:{color:'#D4A843'},
+     hoverinfo:'text',hovertext:q.map(t=>`${t.Tym_clean}<br>Cesty na zápasy ${Z} – najeto: ${cestKm(lmN(t))} km<br>Celkem kvůli ${Z} navíc: ${cestKm(t.Km_lm)} km · ${Math.round(t.Hod_lm||0)} h`)});
+  tr.push({type:'bar',orientation:'h',name:'Zbývá',y,x:q.map(t=>t.Km_zbyva-lmZ(t)),marker:{color:'rgba(42,139,139,0.28)'},
+     hoverinfo:'text',hovertext:q.map(t=>`${t.Tym_clean}<br>Zbývá: ${cestKm(t.Km_zbyva)} km${lmZ(t)>0?`<br>z toho ${Z}: ${cestKm(lmZ(t))} km`:''}<br>Celkem za sezónu: ${cestKm(t.Km_celkem)} km · ${Math.round(t.Hod_celkem)} h`)});
+  if(lm) tr.push({type:'bar',orientation:'h',name:`Zbývá ${Z}`,y,x:q.map(lmZ),marker:{color:'rgba(212,168,67,0.35)'},
+     hoverinfo:'text',hovertext:q.map(t=>`${t.Tym_clean}<br>Cesty na zápasy ${Z} – zbývá: ${cestKm(lmZ(t))} km<br>Celkem za sezónu: ${cestKm(t.Km_celkem)} km · ${Math.round(t.Hod_celkem)} h`)});
+  // popisek s celkem na konci posledního dílu
+  Object.assign(tr[tr.length-1],{text:q.map(t=>cestKm(t.Km_celkem)+' km'),textposition:'outside',cliponaxis:false,
+     textfont:{family:'JetBrains Mono',size:9,color:'#8FA3B0'}});
+  // se 4 díly se legenda Plotly na telefonu skládá pod sebe → s Ligou mistrů vlastní HTML legenda nad grafem
+  const leg=document.getElementById('cest-km-leg');
+  leg.style.display=lm?'':'none';
+  leg.innerHTML=lm?tr.map(t=>`<span><i style="background:${t.marker.color}"></i>${t.name}</span>`).join(''):'';
+  Plotly.newPlot('c-cest-km',tr,Object.assign({},BASE_LAYOUT,{
+    barmode:'stack',margin:{l:125,r:70,t:lm?14:34,b:42},
     xaxis:{...AX_LOCK,title:{text:'kilometrů za sezónu',font:{size:11,color:'#4A6070'}},color:'#4A6070',gridcolor:'rgba(42,139,139,0.1)',tickfont:{family:'JetBrains Mono',size:10}},
     yaxis:{...AX_LOCK,categoryorder:'array',categoryarray:y,tickfont:{family:'DM Sans',size:10,color:'#8FA3B0'}},
+    showlegend:!lm,
     legend:{orientation:'h',x:0.5,xanchor:'center',y:1.1,font:{size:10,color:'#8FA3B0'}}
   }),LOCK_CONFIG);
 }
 
-function cestZbyvaChart(d){
-  const q=[...d].sort((a,b)=>a.Km_zbyva-b.Km_zbyva);
+function cestZbyvaChart(d,lm){
+  const q=[...d].sort((a,b)=>a.Km_zbyva-b.Km_zbyva), Z=cestZkr();
   const y=q.map(t=>t.Tym_clean);
   Plotly.newPlot('c-cest-zbyva',[{
     type:'bar',orientation:'h',y,x:q.map(t=>t.Km_zbyva),
@@ -2068,7 +2118,7 @@ function cestZbyvaChart(d){
     text:q.map(t=>cestKm(t.Km_zbyva)),textposition:'outside',cliponaxis:false,
     textfont:{family:'JetBrains Mono',size:9,color:'#8FA3B0'},
     hoverinfo:'text',
-    hovertext:q.map(t=>`${t.Tym_clean}<br>Zbývá: ${cestKm(t.Km_zbyva)} km (${f1(100-t.Podil_najeto)} % sezóny)<br>Najeto: ${cestKm(t.Km_najeto)} km`)
+    hovertext:q.map(t=>`${t.Tym_clean}<br>Zbývá: ${cestKm(t.Km_zbyva)} km (${f1(100-t.Podil_najeto)} % sezóny)${lm&&t.Km_lm_cesty_zbyva>0?`<br>z toho ${Z}: ${cestKm(t.Km_lm_cesty_zbyva)} km`:''}<br>Najeto: ${cestKm(t.Km_najeto)} km`)
   }],Object.assign({},BASE_LAYOUT,{
     margin:{l:125,r:70,t:12,b:42},
     xaxis:{...AX_LOCK,title:{text:'zbývající kilometry',font:{size:11,color:'#4A6070'}},color:'#4A6070',gridcolor:'rgba(42,139,139,0.1)',tickfont:{family:'JetBrains Mono',size:10}},
@@ -2077,13 +2127,14 @@ function cestZbyvaChart(d){
   }),LOCK_CONFIG);
 }
 
-function cestTabulka(d){
+function cestTabulka(d,lm){
   document.getElementById('t-cestovani').innerHTML = d.map((t,i)=>`<tr>
     <td>${i+1}</td><td style="text-align:left;color:var(--text);font-weight:500">${t.Tym_clean}</td>
     <td style="font-family:var(--font-mono);color:var(--gold);font-weight:600">${cestKm(t.Km_celkem)}</td>
     <td style="font-family:var(--font-mono)">${Math.round(t.Hod_celkem)} h</td>
     <td style="font-family:var(--font-mono)">${cestKm(t.Km_najeto)}</td>
     <td style="font-family:var(--font-mono)">${cestKm(t.Km_zbyva)}</td>
+    ${lm?`<td style="font-family:var(--font-mono);color:${t.Km_lm>0?'var(--gold)':'var(--text-faint)'};white-space:nowrap">${t.Km_lm>0?'+'+cestKm(t.Km_lm)+` <span style="color:var(--text-faint);font-size:11px">(+${Math.round(t.Hod_lm||0)} h)</span>`:'—'}</td>`:''}
     <td style="font-family:var(--font-mono)">${cestKm(t.Km_na_zapas)}</td>
     <td style="font-family:var(--font-mono)">${cestKm(t.Nejdelsi_presun)} km</td>
     <td style="font-family:var(--font-mono)">${t.Presuny_300}</td>

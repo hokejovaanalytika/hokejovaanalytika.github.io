@@ -171,6 +171,10 @@
     .kal-o.lehci{background:rgba(76,175,130,.15);color:var(--win);}
     .kal-o.stred{background:rgba(143,163,176,.12);color:var(--text-dim);}
     .kal-sum{font-size:13px;color:var(--text-dim);margin-top:10px;line-height:1.5;}
+    /* (30. 11.) evropský zápas mezi extraligovými — bez očekávaných bodů, se zlatým proužkem */
+    .kal-row.kal-lm{background:transparent;border-style:dashed;border-left:3px solid var(--gold);}
+    .kal-row.kal-lm .kal-s{font-weight:500;color:var(--text-dim);}
+    .kal-o.lm{background:rgba(212,168,67,.14);color:var(--gold);font-family:var(--font-main);font-size:11px;}
     .kal-sum b{color:var(--text);}
     .v-neutral{background:var(--slate);border-left:3px solid var(--teal-dim);}
     /* (8. 10.) kaskáda: góly zvlášť (jiné jednotky než body), milníky, přímí konkurenti */
@@ -1147,6 +1151,10 @@ function eloInfoHTML(){
     `</div></details>`;
 }
 /* ── Kalendář: nejbližších 5 zápasů + zbytek sezóny ─────────── */
+// (30. 11.) zkratka evropské soutěže ze souboru evropske_zapasy.csv (Liga mistrů → LM)
+function lmZkr(K){ const s=(K&&K.tymy&&Object.values(K.tymy).map(x=>x&&Array.isArray(x.Lm)&&x.Lm[0]&&x.Lm[0].Soutez).find(Boolean))||'Liga mistrů';
+  return s==='Liga mistrů'?'LM':s; }
+function lmGen(s){ s=s||'Liga mistrů'; return s==='Liga mistrů'?'Ligy mistrů':`(${s})`; }
 function renderKalendar(t){
   const K=GM.kalendar, L=K&&K.liga?K.liga:{}, k=K&&K.tymy?K.tymy[t.Tym]:null;
   const next=document.getElementById('gm-kal-next'), zb=document.getElementById('gm-kal-zbytek'), tx=document.getElementById('gm-kal-text');
@@ -1169,21 +1177,35 @@ function renderKalendar(t){
   else{
     const rows=P.map(r=>{
       const cls=r.Ocek_rel!=null?(r.Ocek_rel<=-0.15?'tezky':(r.Ocek_rel>=0.15?'lehci':'stred')):(r.Ocek_b<=1.35?'tezky':(r.Ocek_b>=1.65?'lehci':'stred'));
-      const vol=r.Volno==null?'':(r.Volno===0?'<span class="kal-v b2b">den po dni</span>':`<span class="kal-v">${r.Volno} ${pl(r.Volno,'den','dny','dní')} volna</span>`);
+      // (30. 11.) Po_lm = předchozí zápas byl evropský (build.R počítá volno i s evropskými zápasy)
+      const poLm=r.Po_lm?` po ${lmZkr(K)}`:'';
+      const vol=r.Volno==null?'':(r.Volno===0?`<span class="kal-v b2b">den po dni${poLm}</span>`:`<span class="kal-v">${r.Volno} ${pl(r.Volno,'den','dny','dní')} volna${poLm}</span>`);
       return `<div class="kal-row"><span class="kal-d">${r.Datum}</span><span class="kal-hv ${r.Doma?'doma':'venku'}">${r.Doma?'doma':'venku'}</span>`+
         `<span class="kal-s">${r.Souper}<small>${r.Poradi!=null?r.Poradi+'.':''}</small>${vol}</span>`+
         `<span class="kal-o ${cls}" title="${ELO_K?'očekávané body podle Elo (vč. domácího ledu)':'očekávané body podle simulace'}">~${f1(r.Ocek_b)} b.</span></div>`;
-    }).join('');
+    });
+    // (30. 11.) evropské zápasy vložené mezi extraligové (Pred = kolik extraligových je před ním)
+    const LMR=Array.isArray(k.Lm)?k.Lm:[];
+    LMR.slice().sort((a,b)=>nv(b.Pred,0)-nv(a.Pred,0)).forEach(r=>{
+      const at=Math.max(0,Math.min(rows.length,nv(r.Pred,rows.length)));
+      rows.splice(at,0,`<div class="kal-row kal-lm"><span class="kal-d">${r.Datum}</span><span class="kal-hv ${r.Doma?'doma':'venku'}">${r.Doma?'doma':'venku'}</span>`+
+        `<span class="kal-s">${r.Souper}<small>${r.Faze||r.Soutez||''}</small></span>`+
+        `<span class="kal-o lm" title="${r.Soutez||'Evropský zápas'} — do očekávaných bodů se nepočítá">${lmZkr(K)}</span></div>`);
+    });
     const n=P.length, doma=P.filter(r=>r.Doma).length, b2b=P.filter(r=>r.Volno===0).length, ocek=P.reduce((s,r)=>s+nv(r.Ocek_b,0),0);
     const uvod=n===1?'Zbývá poslední zápas':(n===5?'Nejbližší pětice':`Nejbližší ${n} zápasy`);
     // průměrný tým: s Elo se stejným počtem domácích a venkovních zápasů (doma se bere víc)
     const prum=ELO_K&&L.ocek_doma!=null?doma*nv(L.ocek_doma,1.5)+(n-doma)*nv(L.ocek_venku,1.5):1.5*n;
-    next.innerHTML=`<div class="kal-list">${rows}</div><div class="kal-sum">${uvod}: ${doma}× doma, ${n-doma}× venku${b2b?`, ${b2b}× den po dni`:''}. Očekávaně <b>~${f1(ocek)} b.</b> z ${3*n} možných — průměrný tým by ${ELO_K?'se stejným počtem domácích zápasů ':''}bral ~${f1(prum)} b.</div>`;
+    const lmTx=LMR.length?` Mezi nimi navíc ${LMR.length} ${pl(LMR.length,'zápas','zápasy','zápasů')} ${lmGen(LMR[0].Soutez)}.`:'';
+    next.innerHTML=`<div class="kal-list">${rows.join('')}</div><div class="kal-sum">${uvod}: ${doma}× doma, ${n-doma}× venku${b2b?`, ${b2b}× den po dni`:''}.${lmTx} Očekávaně <b>~${f1(ocek)} b.</b> z ${3*n} možných — průměrný tým by ${ELO_K?'se stejným počtem domácích zápasů ':''}bral ~${f1(prum)} b.</div>`;
   }
   const nT=GM.teams.length;
-  const km=k.Km_zbyva!=null?`~${Math.round(k.Km_zbyva).toLocaleString('cs-CZ')} km`:'—';
+  // (30. 11.) i s evropskými zápasy (Km_zbyva_lm, Km_lm_zbyva, Zbyva_lm); starší JSON jako dřív
+  const kmTot=k.Km_zbyva_lm!=null?k.Km_zbyva_lm:k.Km_zbyva, kmLm=nv(k.Km_lm_zbyva,0);
+  const km=kmTot!=null?`~${Math.round(kmTot).toLocaleString('cs-CZ')} km${kmLm>0?` <span style="font-weight:400;color:var(--text-dim)">(z toho ~${Math.round(kmLm).toLocaleString('cs-CZ')} ${lmZkr(K)})</span>`:''}`:'—';
+  const zLm=nv(k.Zbyva_lm,0)>0?` <span style="font-weight:400;color:var(--text-dim)">+ ${k.Zbyva_lm} ${lmZkr(K)}</span>`:'';
   zb.innerHTML=`<h4>Do konce základní části</h4>
-    <div class="line">Zápasů <b>${k.Zbyva} (${k.Doma} doma / ${k.Venku} venku)</b></div>
+    <div class="line">Zápasů <b>${k.Zbyva} (${k.Doma} doma / ${k.Venku} venku)${zLm}</b></div>
     <div class="line">Zápasy den po dni <b>${k.B2B}×</b></div>
     <div class="line">Kilometry na cestách <b>${km}</b></div>
     <div class="line">Síla programu <b>${k.Sila_poradi==null?'—':(L.sila_rozpeti!=null&&nv(L.sila_rozpeti,0)<0.05?'zatím u všech skoro stejná':k.Sila_poradi+'. nejtěžší z '+nT)}</b></div>

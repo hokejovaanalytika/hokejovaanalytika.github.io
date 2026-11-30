@@ -58,6 +58,8 @@
     .stat .num{font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--text);}
     .stat .num.gold{color:var(--gold);} .stat .num.teal{color:var(--teal-light);}
     .stat .lab{font-size:11px;color:var(--text-dim);margin-top:1px;}
+    /* (30. 11.) čtyři boxy (s hranicí vítěze) → na úzkém displeji 2 × 2, ne 3 + 1 */
+    @media(max-width:520px){.stat-row.ctyri .stat{min-width:calc(50% - 4px);}}
     .card{background:var(--slate-mid);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:16px;}
     .card-title{font-size:12px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;display:flex;align-items:center;gap:8px;}
     .card-title::before{content:'';display:block;width:3px;height:14px;background:var(--gold);border-radius:2px;}
@@ -228,6 +230,8 @@
     .ck-tbl b.ck-up{font-weight:600;}
     .ck-tbl .ck-br{color:var(--loss);font-weight:600;}
     .ck-tbl tr.ck-moje td{background:rgba(212,168,67,.10);}
+    /* (30. 11.) se sloupcem 1. místo je tabulka na nejužších telefonech o pár px širší než displej → menší okraje buněk */
+    @media(max-width:380px){.ck-tbl th,.ck-tbl td{padding:5px 2px;} .tbl.ck-tbl{font-size:11.5px;}}
     .ck-tbl tr.ck-moje td:nth-child(2){color:var(--gold);}
     .ck-vys.pocita .ck-tbl{opacity:.45;transition:opacity .1s;}
     .ck-shrnuti b.ck-up{color:var(--win);} .ck-shrnuti b.ck-dn{color:var(--loss);}
@@ -285,11 +289,11 @@
 
   <div class="card">
     <div class="card-title">Detailní pravděpodobnosti</div>
-    <div class="card-sub"># = očekávané konečné pořadí (průměrné místo ze simulací). <b>Odhad b.</b> = průměrný počet bodů na konci základní části. <b>Na playoff potřebuje</b> = body na zápas, které tým ve zbývajících zápasech potřebuje na odhadovanou hranici 12. místa, a v závorce jeho dosavadní tempo.</div>
+    <div class="card-sub"># = očekávané konečné pořadí (průměrné místo ze simulací). <span id="sub-top1"><b>1. místo</b> = šance vyhrát základní část, a s ní Pohár Jaroslava Pouzara. </span><b>Odhad b.</b> = průměrný počet bodů na konci základní části. <b>Na playoff potřebuje</b> = body na zápas, které tým ve zbývajících zápasech potřebuje na odhadovanou hranici 12. místa, a v závorce jeho dosavadní tempo.</div>
     <div class="tbl-wrap">
       <table class="tbl">
-        <thead><tr><th>#</th><th>Tým</th><th>Body</th><th>Playoff</th><th>Top 4</th><th>Baráž</th><th>Odhad b.</th><th>Na playoff potřebuje</th><th>Odehr.</th><th>Zbývá</th></tr></thead>
-        <tbody id="t-prob"><tr><td colspan="10"><div class="loading"><div class="spinner"></div> Načítám...</div></td></tr></tbody>
+        <thead><tr><th>#</th><th>Tým</th><th>Body</th><th>Playoff</th><th>Top 4</th><th id="th-top1" title="Vítěz základní části — Pohár Jaroslava Pouzara">🏆 1. místo</th><th>Baráž</th><th>Odhad b.</th><th>Na playoff potřebuje</th><th>Odehr.</th><th>Zbývá</th></tr></thead>
+        <tbody id="t-prob"><tr><td colspan="11"><div class="loading"><div class="spinner"></div> Načítám...</div></td></tr></tbody>
       </table>
     </div>
   </div>
@@ -308,7 +312,7 @@
       <div class="ck-vys" id="ck-vys">
         <div class="ck-shrnuti" id="ck-shrnuti"></div>
         <table class="tbl ck-tbl">
-          <thead><tr><th>#</th><th>Tým</th><th>Playoff</th><th>Top 4</th><th>Baráž</th><th>Odhad</th></tr></thead>
+          <thead><tr><th>#</th><th>Tým</th><th>Playoff</th><th>Top 4</th><th id="ck-th1" title="Vítěz základní části — Pohár Jaroslava Pouzara">1. místo</th><th>Baráž</th><th>Odhad</th></tr></thead>
           <tbody id="ck-tab"></tbody>
         </table>
         <div class="ck-pozn" id="ck-pozn"></div>
@@ -386,7 +390,7 @@ async function init(){
     if(!pl||!pl.sim){
       console.warn('playoff.json chybí — kartu build.R nevygeneroval.');
       ['c-prob','c-mista','c-vyvoj'].forEach(id=>document.getElementById(id).innerHTML='<div class="empty">Tahle karta se odemkne, až bude odehráno víc zápasů.</div>');
-      document.getElementById('t-prob').innerHTML='<tr><td colspan="10"><div class="empty">Zatím bez dat.</div></td></tr>';
+      document.getElementById('t-prob').innerHTML='<tr><td colspan="11"><div class="empty">Zatím bez dat.</div></td></tr>';
       return;
     }
     PL=pl;
@@ -438,10 +442,14 @@ function renderHero(){
   const med=a=>{const b=[...a].sort((x,y)=>x-y),m=Math.floor(b.length/2);return b.length%2?b[m]:Math.floor((b[m-1]+b[m])/2);};
   const odehr=PL.info&&PL.info.odehrano!=null?+PL.info.odehrano:med(SIM.map(r=>+r.Zapasy||0));
   const box=(n,l,cls)=>`<div class="stat"><div class="num ${cls||''}">${n}</div><div class="lab">${l}</div></div>`;
-  document.getElementById('hero-stats').innerHTML=
+  // (30. 11.) + hranice vítěze základní části (🏆 Pohár Jaroslava Pouzara); starší JSON bez prah_top1 = jen tři boxy
+  const hs=document.getElementById('hero-stats');
+  hs.innerHTML=
     (PL.prah_top12!=null?box('~'+PL.prah_top12+' b.','hranice playoff (12.)'+histLab('top12'),'teal'):'')+
     (PL.prah_top4!=null?box('~'+PL.prah_top4+' b.','hranice Top 4'+histLab('top4'),'gold'):'')+
+    (PL.prah_top1!=null?box('~'+PL.prah_top1+' b.','🏆 vítěz základní části'+histLab('top1')):'')+
     box(`${odehr} / ${PL.celkem_kol||52}`,'odehraná kola');
+  hs.classList.toggle('ctyri',hs.children.length===4);
 }
 
 // zóny pro graf: starší JSON nemá 13. místo / baráž zvlášť → jen "mimo"
@@ -449,7 +457,7 @@ function zony(r){
   const ma=r.Baraz_pct!=null;
   return {t4:+r.Top4_pct||0, pk:+r.Predkolo_pct||0, m13:ma?+r.Misto13_pct||0:+r.Mimo_pct||0, br:ma?+r.Baraz_pct||0:0, ma};
 }
-function znacka(r){ return jeTrue(r.Jiste_top4)?' ✓✓':jeTrue(r.Jiste_playoff)?' ✓':jeTrue(r.Venku_playoff)?' ✗':''; }
+function znacka(r){ return jeTrue(r.Jiste_1)?' 🏆':jeTrue(r.Jiste_top4)?' ✓✓':jeTrue(r.Jiste_playoff)?' ✓':jeTrue(r.Venku_playoff)?' ✗':''; }
 function renderProb(){
   const d=[...SIM].reverse();                       // Plotly kreslí první kategorii dole → nejlepší nahoře
   const cats=d.map(r=>r.Tym), lab=d.map(r=>r.Tym+znacka(r)), z=d.map(zony);
@@ -472,6 +480,10 @@ function bunka(pct,jiste,venku,sJistou){
 }
 function renderTable(){
   const tempoBarva=(pot,tem)=>pot==null||tem==null||isNaN(pot)||isNaN(tem)?'var(--text-dim)':pot<=tem?'var(--win)':pot<=tem+0.3?'var(--gold)':'#F0A0A0';
+  // (30. 11.) 🏆 1. místo — starší playoff.json bez Top1_pct: sloupec schovat, ne ukazovat samé pomlčky
+  const ma1=SIM.some(r=>r.Top1_pct!=null);
+  document.getElementById('th-top1').style.display=ma1?'':'none';
+  document.getElementById('sub-top1').style.display=ma1?'':'none';
   document.getElementById('t-prob').innerHTML=SIM.map((r,i)=>{
     const cls=i<4?'z4':i<12?'z12':i===13?'z14':'';
     const jp=jeTrue(r.Jiste_playoff), vp=jeTrue(r.Venku_playoff), j4=jeTrue(r.Jiste_top4), v4=jeTrue(r.Venku_top4);
@@ -487,7 +499,7 @@ function renderTable(){
     const brz=r.Baraz_pct==null?'—':jb?'<span style="color:var(--loss);font-weight:600">jistá</span>':bb?'<span class="venku">0 %</span>':pc(r.Baraz_pct)+' %';
     return `<tr class="${cls}"><td>${i+1}</td><td>${esc(r.Tym)}</td><td style="color:var(--text)">${r.Body}</td>
       <td class="${jp||vp?'':'pbar'}">${plo}</td>
-      <td>${bunka(r.Top4_pct,j4,v4)}</td><td>${brz}</td>
+      <td>${bunka(r.Top4_pct,j4,v4)}</td>${ma1?`<td>${r.Top1_pct==null?'—':bunka(r.Top1_pct,jeTrue(r.Jiste_1),jeTrue(r.Venku_1))}</td>`:''}<td>${brz}</td>
       <td style="color:var(--text)">${r.Avg_body!=null?'~'+r.Avg_body:'—'}</td>
       <td>${pot}</td><td>${r.Zapasy}</td><td>${r.Zbyvajici}</td></tr>`;
   }).join('');
@@ -501,7 +513,7 @@ function renderMista(){
   const txt=zz.map(row=>row.map(v=>v>=99.95?'100':v>=1?String(Math.round(v)):''));
   // (8. 10. večer) nula v simulaci ≠ nemožné: "0 %" jen když místo vylučuje matematická jistota
   //   (Top 4 / playoff / baráž), jinak 0,1 % — stejné pravidlo jako u šancí v grafu výš
-  const vylouceno=(r,m)=>(m>4&&jeTrue(r.Jiste_top4))||(m<=4&&jeTrue(r.Venku_top4))||(m>12&&jeTrue(r.Jiste_playoff))||(m<=12&&jeTrue(r.Venku_playoff))||
+  const vylouceno=(r,m)=>(m>1&&jeTrue(r.Jiste_1))||(m===1&&jeTrue(r.Venku_1))||(m>4&&jeTrue(r.Jiste_top4))||(m<=4&&jeTrue(r.Venku_top4))||(m>12&&jeTrue(r.Jiste_playoff))||(m<=12&&jeTrue(r.Venku_playoff))||
     (m>13&&jeTrue(r.Bez_baraze))||(m<=13&&jeTrue(r.Jista_baraz));
   const hodn=(r,m,v)=>v>=0.05?pc(v)+' %':vylouceno(r,m)?'0 %':'0,1 %';
   const hov=d.map((r,ri)=>x.map((m,ci)=>`${esc(r.Tym)} — ${m}. místo: ${hodn(r,m,zz[ri][ci])}`));
@@ -680,12 +692,12 @@ function renderHistorie(){
     pb.style.display='';
     const td=(v,c)=>`<td${c?` class="${c}"`:''}>${v==null?'—':v}</td>`;
     let rows=pr.map(r=>`<tr><td>${esc(r.Sezona)}</td>${td(r.P1)}${td(r.P4,'c4')}${td(r.P5)}${td(r.P12,'c12')}${td(r.P13)}${td(r.P14)}</tr>`).join('');
-    if(PL.prah_top4!=null||PL.prah_top12!=null) rows+=`<tr class="letos"><td>letos (simulace)</td>${td('')}${td(PL.prah_top4!=null?'~'+PL.prah_top4:'—','c4')}${td('')}${td(PL.prah_top12!=null?'~'+PL.prah_top12:'—','c12')}${td('')}${td('')}</tr>`;
+    if(PL.prah_top4!=null||PL.prah_top12!=null) rows+=`<tr class="letos"><td>letos (simulace)</td>${td(PL.prah_top1!=null?'~'+PL.prah_top1:'')}${td(PL.prah_top4!=null?'~'+PL.prah_top4:'—','c4')}${td('')}${td(PL.prah_top12!=null?'~'+PL.prah_top12:'—','c12')}${td('')}${td('')}</tr>`;
     document.getElementById('hist-prahy').innerHTML=rows;
-    const r4=histRozsah('top4'), r12=histRozsah('top12');
+    const r4=histRozsah('top4'), r12=histRozsah('top12'), r1=histRozsah('top1');
     const gap=pr.map(r=>r.P4-r.P5).filter(x=>isFinite(x)), g0=Math.min(...gap), g1=Math.max(...gap);
     const bod=n=>n===1?'bod':(n>=2&&n<=4?'body':'bodů');
-    document.getElementById('hist-prahy-pozn').innerHTML=r4&&r12?`4. tým měl ${r4} bodů, 12. tým ${r12}.`+
+    document.getElementById('hist-prahy-pozn').innerHTML=r4&&r12?(r1?`Vítěz měl ${r1} bodů, 4. tým ${r4}, 12. tým ${r12}.`:`4. tým měl ${r4} bodů, 12. tým ${r12}.`)+
       (gap.length&&g1<=5?` Rozdíl mezi 4. a 5. místem (přímo do čtvrtfinále, nebo předkolo): jen ${g0===g1?g0+' '+bod(g0):g0+'–'+g1+' '+bod(g1)}.`:''):'';
   } else pb.style.display='none';
   const sb=document.getElementById('hist-serie-box');
@@ -759,7 +771,7 @@ function ckSim(C, fix, N){
   //   exponenciála jednou na tým a simulaci, ne u každého zápasu (stejné číslo, rychlejší)
   const stred=mu.reduce((a,b)=>a+b,0)/nT, Dm=elo?Math.exp(doma*LN):1;
   const RS=new Int32Array([20261028]), S=new Float64Array(nT), E=new Float64Array(nT), ED=new Float64Array(nT), P=new Float64Array(nT), Q=new Float64Array(nT);
-  const c4=new Float64Array(nT), c12=new Float64Array(nT), c13=new Float64Array(nT), sP=new Float64Array(nT), sR=new Float64Array(nT);
+  const c1=new Float64Array(nT), c4=new Float64Array(nT), c12=new Float64Array(nT), c13=new Float64Array(nT), sP=new Float64Array(nT), sR=new Float64Array(nT);   // (30. 11.) c1 = 1. místo
   for(let s=0;s<N;s++){
     for(let i=0;i<nT;i+=2){ const u1=ckR(RS)||1e-12, u2=ckR(RS), R=Math.sqrt(-2*Math.log(u1));
       S[i]=mu[i]+sd[i]*R*Math.cos(2*Math.PI*u2); if(i+1<nT) S[i+1]=mu[i+1]+sd[i+1]*R*Math.sin(2*Math.PI*u2); }
@@ -772,9 +784,9 @@ function ckSim(C, fix, N){
     }
     for(let i=0;i<nT;i++) Q[i]=P[i]+ckR(RS)*0.5;
     for(let i=0;i<nT;i++){ let rk=1; for(let j=0;j<nT;j++) if(Q[j]>Q[i]) rk++;
-      if(rk<=4) c4[i]++; if(rk<=12) c12[i]++; if(rk<=13) c13[i]++; sP[i]+=P[i]; sR[i]+=rk; }
+      if(rk===1) c1[i]++; if(rk<=4) c4[i]++; if(rk<=12) c12[i]++; if(rk<=13) c13[i]++; sP[i]+=P[i]; sR[i]+=rk; }
   }
-  return {N,c4,c12,c13,sP,sR};
+  return {N,c1,c4,c12,c13,sP,sR};
 }
 // body ze zadaných zápasů a matice zbývajících (nezadaných) vzájemných zápasů
 function ckStav(C, fix){
@@ -863,6 +875,7 @@ async function ckInit(){
     document.getElementById('ck-sub').innerHTML='Klepni, jak zápas dopadne: <b>jméno týmu</b> = výhra v základní hrací době, <b>prodl.</b> = v prodloužení nebo na nájezdy, <b>🎲</b> = nechat na simulaci. '+
       'Tabulka hned přepočítá šance stejným modelem jako grafy výš; zápasy, které nezadáš, dál losuje simulace.';
     document.getElementById('ck-pozn').innerHTML='Šance v %, pod číslem změna proti dnešku (v procentních bodech). <b>✓</b> = s tvými výsledky matematicky jisté, <b>✗</b> = matematicky ztracené. '+
+      (PL.sim.some(r=>r.Top1_pct!=null)?'<b>1. místo</b> = vítěz základní části (Pohár Jaroslava Pouzara). ':'')+
       '<b>Odhad</b> = průměrný počet bodů na konci základní části, pod týmem body teď (+ z tvých výsledků). '+
       `Čísla u zápasu = šance domácích : hostů podle simulace (${elo?'Elo a domácí led':'dosavadní body'}); Predikce na Zápasech počítá s víc faktory, proto se může lišit. `+
       `Dnešek i tvůj scénář počítá ${tisice(ckN())} simulací se stejnými náhodnými čísly, takže změna ukazuje dopad tvých výsledků, ne náhodu.`;
@@ -972,15 +985,18 @@ function ckVysledky(){
     // ukazuje ve všech bězích A potvrdí to výpočet přes všechny možné výsledky
     const jt=(k,c,pub)=>pub||(!!sc&&sc[c][i]===N&&ckJisteTop(k,i,st.B,st.N));
     const vt=(k,c,pub)=>pub||(!!sc&&sc[c][i]===0&&ckVenkuZTop(k,i,st.B,st.N));
-    const j4=jt(4,'c4',jeTrue(r.Jiste_top4)), v4=!j4&&vt(4,'c4',jeTrue(r.Venku_top4));
+    // (30. 11.) 🏆 1. místo: stejné pravidlo (zveřejněná jistota platí dál, nová jen ze simulace + přesného výpočtu)
+    const ma1=r.Top1_pct!=null, j1=ma1&&jt(1,'c1',jeTrue(r.Jiste_1)), v1=ma1&&!j1&&vt(1,'c1',jeTrue(r.Venku_1));
+    const j4=j1||jt(4,'c4',jeTrue(r.Jiste_top4)), v4=!j4&&vt(4,'c4',jeTrue(r.Venku_top4));
     const j12=j4||jt(12,'c12',jeTrue(r.Jiste_playoff)), v12=!j12&&vt(12,'c12',jeTrue(r.Venku_playoff));
     const bez=j12||jt(13,'c13',jeTrue(r.Bez_baraze)), jista=!bez&&vt(13,'c13',jeTrue(r.Jista_baraz));
     const pl=j12?100:v12?0:omez(+r.Playoff_pct+100*d('c12'));
     const t4=j4?100:v4?0:omez(+r.Top4_pct+100*d('c4'));
+    const t1=!ma1?null:(j1?100:v1?0:omez(+r.Top1_pct+100*d('c1')));
     const br=r.Baraz_pct==null?null:(jista?100:bez?0:omez(+r.Baraz_pct-100*d('c13')));
     const ab=r.Avg_body!=null?+r.Avg_body:NaN;
-    return {r,i,pubIx,pl,t4,br,j4,v4,j12,v12,bez,jista,
-      dpl:pl-(+r.Playoff_pct), dt4:t4-(+r.Top4_pct), dbr:br==null?0:br-(+r.Baraz_pct),
+    return {r,i,pubIx,pl,t4,t1,br,j1,v1,j4,v4,j12,v12,bez,jista,
+      dpl:pl-(+r.Playoff_pct), dt4:t4-(+r.Top4_pct), dt1:t1==null?0:t1-(+r.Top1_pct), dbr:br==null?0:br-(+r.Baraz_pct),
       b:ab+d('sP'), db:isNaN(ab)?0:Math.round(ab+d('sP'))-Math.round(ab),
       misto:(r.Prum_misto!=null?+r.Prum_misto:pubIx+1)+d('sR'),
       body:st?st.B[i]:+r.Body};
@@ -988,33 +1004,37 @@ function ckVysledky(){
 
   const zm=(dv,dobre)=>Math.abs(dv)>=0.05?`<small class="${dv*dobre>0?'ck-up':'ck-dn'}">${ckZnam(dv)}</small>`:'';
   const cel=(v,dv,jiste,venku)=>(jiste?'<span class="jiste" title="matematicky jisté">✓</span>':venku?'<span class="venku" title="matematicky ztracené">✗</span>':pc(v))+zm(dv,1);
+  const ma1=R.some(x=>x.t1!=null);
+  document.getElementById('ck-th1').style.display=ma1?'':'none';
   document.getElementById('ck-tab').innerHTML=R.map((x,k)=>{
     const r=x.r, mv=x.pubIx-k, plus=x.body-(+r.Body);
     const cls=[k<4?'z4':k<12?'z12':k===13?'z14':'', CKmod==='tym'&&r.Tym===CKtym?'ck-moje':''].filter(Boolean).join(' ');
     const brz=x.br==null?'—':(x.jista?'<span class="ck-br" title="matematicky jistá">jistá</span>':x.bez?'<span class="venku">0</span>':pc(x.br))+zm(x.dbr,-1);
     return `<tr class="${cls}"><td>${k+1}${mv?`<small class="${mv>0?'ck-up':'ck-dn'}">${mv>0?'▲':'▼'}${Math.abs(mv)}</small>`:''}</td>`+
       `<td>${esc(r.Tym)}<small>${x.body} b.${plus?` <b class="ck-up">(+${plus})</b>`:''}</small></td>`+
-      `<td>${cel(x.pl,x.dpl,x.j12,x.v12)}</td><td>${cel(x.t4,x.dt4,x.j4,x.v4)}</td><td>${brz}</td>`+
+      `<td>${cel(x.pl,x.dpl,x.j12,x.v12)}</td><td>${cel(x.t4,x.dt4,x.j4,x.v4)}</td>`+(ma1?`<td>${x.t1==null?'—':cel(x.t1,x.dt1,x.j1,x.v1)}</td>`:'')+`<td>${brz}</td>`+
       `<td>${isNaN(x.b)?'—':'~'+Math.round(x.b)}${x.db?`<small class="${x.db>0?'ck-up':'ck-dn'}">${x.db>0?'+':'−'}${Math.abs(x.db)}</small>`:''}</td></tr>`;
   }).join('');
 
   // shrnutí nad tabulkou: kdo nejvíc získá a ztratí + nově jisté / ztracené
   const sh=document.getElementById('ck-shrnuti');
   if(!sc){ sh.innerHTML='<span class="ck-nic">Zatím nic nezadáno — tabulka ukazuje dnešní šance (stejné jako výš). Klepni na výsledek u kteréhokoli zápasu.</span>'; return; }
-  const Z=R.map(x=>{const p=Math.abs(x.dpl)>=Math.abs(x.dt4);
-    return {t:x.r.Tym, co:p?'playoff':'Top 4', d:p?x.dpl:x.dt4, z:p?+x.r.Playoff_pct:+x.r.Top4_pct, na:p?x.pl:x.t4};});
+  const Z=R.map(x=>{const v=[{co:'playoff',d:x.dpl,z:+x.r.Playoff_pct,na:x.pl},{co:'Top 4',d:x.dt4,z:+x.r.Top4_pct,na:x.t4}];
+    if(x.t1!=null) v.push({co:'1. místo',d:x.dt1,z:+x.r.Top1_pct,na:x.t1});   // (30. 11.) 🏆 i šance na 1. místo
+    const b=v.reduce((a,c)=>Math.abs(c.d)>Math.abs(a.d)?c:a,v[0]); return {t:x.r.Tym, co:b.co, d:b.d, z:b.z, na:b.na};});
   const up=[...Z].sort((a,b)=>b.d-a.d)[0], dn=[...Z].sort((a,b)=>a.d-b.d)[0], vet=[];
   if(up.d>=0.5) vet.push(`📈 Nejvíc si polepší <b class="ck-up">${esc(up.t)}</b>: šance na ${up.co} ${pc(up.z)} → ${pc(up.na)} %.`);
   if(dn.d<=-0.5) vet.push(`📉 Nejvíc ztratí <b class="ck-dn">${esc(dn.t)}</b>: ${up.d>=0.5&&up.co===dn.co?'':'šance na '+dn.co+' '}${pc(dn.z)} → ${pc(dn.na)} %.`);
   // nově jisté / ztracené proti dnešku; kdo má nově jisté Top 4, nevypisuje se znovu u playoff
   const nove=(f,pub)=>R.filter(x=>x[f]&&!jeTrue(x.r[pub])).map(x=>x.r.Tym);
-  const n4=nove('j4','Jiste_top4'), n12=nove('j12','Jiste_playoff').filter(t=>!n4.includes(t)), nv=nove('v12','Venku_playoff'), nb=nove('jista','Jista_baraz');
+  const n1=nove('j1','Jiste_1'), n4=nove('j4','Jiste_top4').filter(t=>!n1.includes(t)), n12=nove('j12','Jiste_playoff').filter(t=>!n4.includes(t)&&!n1.includes(t)), nv=nove('v12','Venku_playoff'), nb=nove('jista','Jista_baraz');
   const jm=a=>ckSpoj(a.map(t=>`<b>${esc(t)}</b>`));
+  if(n1.length) vet.push(`🏆 1. místo jisté (Pohár Jaroslava Pouzara): ${jm(n1)}.`);
   if(n4.length) vet.push(`✓ Top 4 jisté: ${jm(n4)}.`);
   if(n12.length) vet.push(`✓ Playoff jisté: ${jm(n12)}.`);
   if(nv.length) vet.push(`✗ Playoff už nejde: ${jm(nv)}.`);
   if(nb.length) vet.push(`⚠️ Baráž jistá: ${jm(nb)}.`);
-  if(!vet.length){ const mx=Math.max(...R.map(x=>Math.max(Math.abs(x.dpl),Math.abs(x.dt4),Math.abs(x.dbr))));
+  if(!vet.length){ const mx=Math.max(...R.map(x=>Math.max(Math.abs(x.dpl),Math.abs(x.dt4),Math.abs(x.dt1),Math.abs(x.dbr))));
     vet.push(`Tvoje výsledky šance skoro nemění — nejvýš o ${pc(Math.max(0.1,mx))} procentního bodu.`); }
   sh.innerHTML=vet.map(v=>`<div>${v}</div>`).join('');
 }

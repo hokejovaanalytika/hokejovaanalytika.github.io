@@ -306,6 +306,7 @@
     .cmp-b::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px dashed rgba(232,239,244,.45);}
     .cmp-v{font-family:var(--font-mono);font-weight:600;color:var(--text);min-width:52px;text-align:right;}
     .cmp-pozn{font-size:11px;color:var(--text-faint);margin-top:6px;line-height:1.45;}
+    .cmp-pozn.cmp-veta{font-size:12px;color:var(--text-dim);}   /* (30. 11.) věty o náhodě, minulých sezónách a zpětném výpočtu */
     /* (22. 11.) 📏 Sedí procenta? Kalibrace tipů */
     .kal-graf{width:100%;max-width:600px;height:330px;}   /* na PC ať graf není placatý — kalibrace se čte nejlíp skoro čtvercová */
     .kal-vety{font-size:13px;color:var(--text-dim);line-height:1.55;margin:10px 0 8px;}
@@ -1309,7 +1310,9 @@ function renderVersus(zapsat=true){
   const ae=a&&a.elo&&+a.elo.tipovano>0?a.elo:null;
   h+=jeElo
     ? `<div class="vs-pozn">Stejný model jako <a href="#predikce" style="color:var(--teal-light)">Predikce</a>: Elo z výsledků, bez sestav a zranění. Ve zpětném testu na 4 sezónách Extraligy (2022/23–2025/26, 1 456 zápasů) trefilo 60–61 % zápasů (tip „vždy domácí“ 58 %).`+
-      (ae?` Letos zatím ${+ae.spravne} z ${+ae.tipovano} (${pct(+ae.pct_spravne)}).`:'')+` Hokej je hodně náhodný — i favorit s 65 % prohraje třetinu takových zápasů.</div>`+eloInfoHTML()
+      (a&&a.elo_srovnani&&+a.elo_srovnani.zapasu>0
+        ?` Letos od přechodu na Elo vyhrál favorit modelu ${+a.elo_srovnani.model} z ${+a.elo_srovnani.zapasu} zápasů (${pct(+a.elo_srovnani.model_pct)}), tip na domácí by trefil ${pct(+a.elo_srovnani.domaci_pct)}${a.elo_srovnani.nahoda===true?' — na tolika zápasech v mezích náhody':''}.`
+        :(ae?` Letos zatím ${+ae.spravne} z ${+ae.tipovano} (${pct(+ae.pct_spravne)}).`:''))+` Hokej je hodně náhodný — i favorit s 65 % prohraje třetinu takových zápasů.</div>`+eloInfoHTML()
     : `<div class="vs-pozn">Stejný model jako <a href="#predikce" style="color:var(--teal-light)">Predikce</a>: 10 faktorů z dosavadních výsledků, bez sestav a zranění.`+
     (tip>0?` Zatím trefil ${+a.spravne||0} z ${tip} tipů (${pct(a.pct_spravne!=null?+a.pct_spravne:(+a.spravne||0)/tip*100)})`+(sr?`; jednoduchý tip „tým s víc body na zápas“ by na stejných zápasech trefil ${pct(+sr.body_pct)}.`:'.'):'')+
     (w&&w<1?` Do ${plna} odehraných zápasů model výsledkům věří jen zčásti (teď na ${Math.round(w*100)} %), takže šance jsou stažené k 50 : 50.`:'')+`</div>`;
@@ -1588,7 +1591,48 @@ function renderBreakdown(){
   }),LOCK_CONFIG);
 }
 // (8. 10.) model proti jednoduchým tipům na STEJNÝCH zápasech (accuracy.srovnani z build.R)
+// (30. 11.) po auditu Predikce: když build pošle elo_srovnani, srovnávají se JEN tipy Elo (od přechodu), ze VŠECH zápasů
+//   (favorit = tým s vyšší šancí, i vyrovnané tipy), s větou o náhodě, se stejným obdobím minulých sezón a se zpětným
+//   výpočtem za celou sezónu; tipy starého modelu jedním řádkem. Starší predikce.json → původní karta.
+const sklZ=n=>{n=Math.abs(+n);return n===1?'zápas':(n>=2&&n<=4?'zápasy':'zápasů');};
+const sklZ6=n=>+n===1?'zápase':'zápasech';
+const denKr=d=>{const m=/^(\d+)\.(\d+)\./.exec(String(d||''));return m?`${+m[1]}. ${+m[2]}.`:esc(d);};
+function srovnaniEloHtml(a){
+  const c=a.elo_srovnani, n=+c.zapasu;
+  const radky=[
+    {l:'Elo (model)', v:+c.model_pct, cls:'model'},
+    {l:'Tým s víc body na zápas', v:+c.body_pct, cls:''},
+    {l:'Vždy domácí', v:+c.domaci_pct, cls:''}
+  ];
+  const P=[];
+  // rozdíl v zápasech + náhoda
+  const rd=(x,co)=>{const d=+c.model-x; return d===0?`stejně jako ${co}`:`o ${Math.abs(d)} ${sklZ(Math.abs(d))} ${d>0?'víc':'méně'} než ${co}`;};
+  const roz=`Elo zatím trefilo ${rd(+c.domaci,'tip na domácí')} a ${rd(+c.body,'tip podle bodů')}.`;
+  P.push(c.nahoda===true?`${roz} Na ${n} ${sklZ6(n)} je to v mezích náhody — spolehlivě se to dá posoudit až po stovkách zápasů.`
+       :(+c.model>Math.max(+c.domaci,+c.body)?`${roz} Rozdíl je už větší, než by vysvětlila náhoda.`:`${roz} Na ${n} ${sklZ6(n)} je to víc, než by vysvětlila náhoda.`));
+  // stejné období minulých sezón
+  const O=Array.isArray(a.obdobi)?a.obdobi.filter(o=>+o.N_obdobi>0):[];
+  if(O.length){
+    const dom=O.filter(o=>+o.Domaci_obdobi>+o.Model_obdobi).length, sez=O.filter(o=>+o.Model_sezona>+o.Domaci_sezona).length, N=O.length;
+    const veN=k=>[2,3,4].includes(k)?'ve':'v', zeN=k=>[2,3,4,6,7].includes(k)?'ze':'z';
+    const kolik=k=>k===N?(N===1?'v té jediné':'ve všech '+N):`${veN(k)} ${k} ${zeN(N)} ${N}`;
+    const obd=`Ve stejném období minulých sezón (${denKr(c.od)}–${denKr(c.do)})`;
+    P.push(dom===0?`${obd} trefilo Elo víc než tip na domácí ${kolik(N)} ${N===1?'sezóně':'sezónách'}.`
+      :`${obd} měl tip na domácí navrch ${kolik(dom)} ${dom===N?(N===1?'sezóně':'sezónách'):'sezón'}`+
+       (sez?`; za celou sezónu ale Elo trefilo víc než tip na domácí ${kolik(sez)}${sez===N?'':''}.`:', a to i za celou sezónu.'));
+  }
+  // zpětně za celou sezónu
+  const Z=a.zpetne;
+  if(Z&&+Z.zapasu>0) P.push(`Kdyby Elo tipovalo od 1. kola (spočítáno zpětně stejným modelem, jen z výsledků před každým zápasem): Elo ${pct(+Z.model_pct)}, tip podle bodů ${pct(+Z.body_pct)}, vždy domácí ${pct(+Z.domaci_pct)} (${(+Z.zapasu).toLocaleString('cs-CZ')} ${sklZ(+Z.zapasu)}).`);
+  const S=a.stary_srovnani;
+  if(S&&+S.zapasu>0) P.push(`Předchozí model s 10 faktory (tipoval do 19. 10.): ${pct(+S.model_pct)} z ${+S.zapasu} ${sklZ(+S.zapasu)} — tip podle bodů ${pct(+S.body_pct)}, vždy domácí ${pct(+S.domaci_pct)}.`);
+  return `<div class="cmp"><div class="cmp-h">Je model lepší než jednoduchý tip? Tipy Elo od ${denKr(c.od)} — počítá se všech ${n} ${sklZ(n)}, i vyrovnané (favorit = tým, kterému model dával víc):</div>`+
+    radky.map(r=>`<div class="cmp-r ${r.cls}"><span class="cmp-l">${r.l}</span><span class="cmp-b"><i style="width:${Math.max(0,Math.min(100,r.v))}%"></i></span><span class="cmp-v">${pct(r.v)}</span></div>`).join('')+
+    P.map(t=>`<div class="cmp-pozn cmp-veta">${t}</div>`).join('')+
+    `<div class="cmp-pozn">„Tým s víc body na zápas“ = kdo měl před zápasem lepší průměr bodů (při shodě domácí). Čárkovaná čára = 50 %, hod mincí.</div></div>`;
+}
 function srovnaniHtml(a){
+  if(a&&a.elo_srovnani&&+a.elo_srovnani.zapasu>0) return srovnaniEloHtml(a);
   const c=a&&a.srovnani; if(!c||!(+c.zapasu>0)) return '';
   const radky=[
     {l:'Model', v:+a.pct_spravne, n:+a.spravne, cls:'model'},
@@ -1604,7 +1648,7 @@ function eloUspesnost(a){
   if(!PRED||!PRED.info||[].concat(PRED.info.model||'')[0]!=='elo') return '';
   const e=a&&a.elo&&+a.elo.tipovano>0?a.elo:null, vse=a?+a.tipovano||0:0;
   if((e&&+e.tipovano>=vse)||(!e&&!vse)) return '';   // všechny tipy už jsou Elo / zatím nic k vyhodnocení
-  return `<div class="cmp-pozn" style="margin:-6px 0 12px">${e?`<b style="color:var(--text)">Elo</b> (tipuje od přechodu na nový model): trefilo ${+e.spravne} z ${+e.tipovano} (${pct(+e.pct_spravne)}). Čísla nahoře jsou za celou sezónu včetně tipů předchozího modelu s 10 faktory.`
+  return `<div class="cmp-pozn" style="margin:-6px 0 12px">${e?`<b style="color:var(--text)">Elo</b> (tipuje od přechodu na nový model): ze zápasů, kde tipovalo vítěze, trefilo ${+e.spravne} z ${+e.tipovano} (${pct(+e.pct_spravne)}). Čísla nahoře jsou za celou sezónu včetně tipů předchozího modelu s 10 faktory${a.elo_srovnani?'; srovnání jen tipů Elo je hned pod tím':''}.`
     :'Od přechodu tipuje Elo — jeho vlastní úspěšnost se ukáže po prvních odehraných zápasech. Čísla nahoře jsou za tipy předchozího modelu s 10 faktory.'}</div>`;
 }
 /* ══ (22. 11.) 📏 SEDÍ PROCENTA? KALIBRACE TIPŮ — predikce.json → kalibrace (build.R) ══
