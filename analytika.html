@@ -126,7 +126,12 @@
     .toggle button.active{background:var(--teal);color:#fff;}
     /* (30. 11.) legenda grafu kilometrů se 4 díly (s Ligou mistrů) — v HTML, ať se na telefonu zalomí do dvou řádků */
     .cest-leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:11px;color:var(--text-dim);margin:4px 0 0;}
-    .cest-leg span{white-space:nowrap;} .cest-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+    .cest-leg span{white-space:nowrap;}
+    /* (2. 12.) 🏟️ Návštěvnost */
+    .nv-zap{height:340px;} .nv-hist{height:260px;} .nv-kola{height:300px;} .nv-kratky{height:280px;}
+    .nv-pozn{font-size:11.5px;color:var(--text-dim);margin-top:8px;line-height:1.5;}
+    .nv-plus{color:var(--win);} .nv-minus{color:var(--loss);} .nv-sub{color:var(--text-faint);font-size:11px;}
+    @media(max-width:600px){ .nv-zap{height:300px;} .nv-kola{height:260px;} .nv-kratky{height:240px;} } .cest-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
     /* (29. 10.) ⚖️ Hodnota gólu (Clutch) */
     .hg-tym{display:block;font-size:11px;color:var(--text-faint);font-weight:400;}
     .tbl td.hg-nej{text-align:left;font-family:var(--font-main);font-size:12px;white-space:normal;min-width:190px;}
@@ -348,6 +353,7 @@
     <button data-tab="koncovky">Koncovky</button>
     <button data-tab="clutch">Clutch</button>
     <button data-tab="cestovani">Cestování</button>
+    <button data-tab="navstevnost">Návštěvnost</button>
     <button data-tab="nhl">NHL Rating</button>
   </div>
 
@@ -484,13 +490,6 @@
       <div class="card-title">Čas pod tlakem</div>
       <div class="card-sub">% hracího času stráveného v přesilovce vs oslabení.</div>
       <div class="chart-wrap-tall" id="c-tlak"></div>
-    </div>
-
-    <div class="card" id="navst-card">
-      <div class="card-title">Návštěvnost a body doma</div>
-      <div class="card-sub">Průměrná domácí návštěvnost vs bodová úspěšnost doma (kolik % možných bodů tým doma získal). Týmy mají za sebou různý počet domácích zápasů, proto procenta, ne počet výher. Funguje domácí atmosféra?</div>
-      <div class="chart-wrap-tall" id="c-navst"></div>
-      <div id="navst-pozn" style="font-size:11.5px;color:var(--text-dim);margin-top:8px;line-height:1.5;display:none"></div>
     </div>
 
     <div class="intro" style="margin-top:28px">
@@ -816,6 +815,76 @@
 
   </section>
 
+  <section class="subpanel" id="panel-navstevnost">
+
+    <div class="insight" id="insight-navst" style="display:none">
+      <div class="insight-h">Co ti to říká</div>
+      <div class="insight-body"></div>
+    </div>
+
+    <div class="intro">
+      <h1>Návštěvnost</h1>
+      <p>Kolik lidí chodí na extraligu, jak plné jsou haly a co návštěvu zvedá. Letos zápas po zápase z oficiálních zápisů o utkání, minulé sezóny jako průměr za celou základní část.</p>
+    </div>
+    <div class="card" id="nv-chybi" style="display:none"><div class="empty">Návštěvnost se odemkne po dalším spuštění build.R (potřebuje statistiky zápasů).</div></div>
+
+    <div class="card" id="nv-tymy-card">
+      <div class="card-title">Přehled týmů</div>
+      <div class="card-sub" id="nv-liga"></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>#</th><th>Tým</th><th>Ø doma</th><th title="Průměr diváků ku kapacitě haly">Zaplněnost</th><th>Vyprodáno</th><th>Nejméně</th><th>Nejvíc</th><th title="Druhá polovina domácích zápasů proti první">V sezóně</th><th class="nv-loni" title="Průměr za celou loňskou základní část">Loni</th><th class="nv-loni">Proti loňsku</th><th title="Průměr na zápasech týmu venku">Venku</th></tr></thead>
+        <tbody id="t-navst"><tr><td colspan="11"><div class="loading"><div class="spinner"></div> Načítám...</div></td></tr></tbody>
+      </table></div>
+      <div class="nv-pozn" id="nv-tymy-pozn"></div>
+    </div>
+
+    <div class="card" id="nv-zap-card">
+      <div class="card-title">Zápas po zápase</div>
+      <div class="card-sub">Diváci na každém domácím zápase vybraného týmu. Plná čára nahoře = kapacita haly, čárkovaně průměr. Barva sloupce podle výsledku.</div>
+      <div class="hl-ctl"><label for="nv-tym">Tým</label><select id="nv-tym"></select></div>
+      <div class="cest-leg" id="nv-zap-leg"></div>
+      <div class="chart-wrap nv-zap" id="c-nv-zap"></div>
+      <div id="nv-hist-wrap" style="display:none">
+        <div class="card-title" style="font-size:15px;margin-top:16px">Pět sezón</div>
+        <div class="card-sub" id="nv-hist-sub"></div>
+        <div class="chart-wrap nv-hist" id="c-nv-hist"></div>
+      </div>
+    </div>
+
+    <div class="card" id="nv-kola-card">
+      <div class="card-title">Kolo od kola</div>
+      <div class="card-sub">Index 100 = týmy měly tolik diváků jako obvykle. Nad 100 přišlo víc lidí, než je u domácích průměr — nezáleží na tom, jak velké haly v tom kole zrovna hrály.</div>
+      <div class="chart-wrap nv-kola" id="c-nv-kola"></div>
+    </div>
+
+    <div class="card" id="nv-forma-card">
+      <div class="card-title">Forma a diváci</div>
+      <div class="card-sub" id="nv-forma-sub">O kolik procent víc nebo méně lidí přijde proti průměru týmu podle toho, kolik bodů tým získal v posledních zápasech.</div>
+      <div class="chart-wrap nv-kratky" id="c-nv-forma"></div>
+      <div class="nv-pozn" id="nv-forma-pozn"></div>
+    </div>
+
+    <div class="card" id="nv-souper-card">
+      <div class="card-title">Kdo táhne diváky</div>
+      <div class="card-sub">O kolik procent víc nebo méně lidí přijde, když tým přijede jako host — proti běžnému průměru domácích.</div>
+      <div class="chart-wrap-tall" id="c-nv-souper"></div>
+    </div>
+
+    <div class="card" id="nv-den-card">
+      <div class="card-title">Den v týdnu</div>
+      <div class="card-sub">Proti průměru domácího týmu. Dny s méně než 5 zápasy v grafu nejsou.</div>
+      <div class="chart-wrap nv-kratky" id="c-nv-den"></div>
+    </div>
+
+    <div class="card" id="navst-card">
+      <div class="card-title">Návštěvnost a body doma</div>
+      <div class="card-sub">Průměrná domácí návštěvnost vs bodová úspěšnost doma (kolik % možných bodů tým doma získal). Týmy mají za sebou různý počet domácích zápasů, proto procenta, ne počet výher. Funguje domácí atmosféra?</div>
+      <div class="chart-wrap-tall" id="c-navst"></div>
+      <div id="navst-pozn" style="font-size:11.5px;color:var(--text-dim);margin-top:8px;line-height:1.5;display:none"></div>
+    </div>
+
+  </section>
+
   <section class="subpanel" id="panel-nhl">
 
   <div class="insight" id="insight-nhl" style="display:none">
@@ -1032,9 +1101,150 @@ function showSub(name){
   document.getElementById('panel-'+name).classList.add('active');
   { const ab=document.querySelector('.subnav button[data-tab="'+name+'"]'), sn=ab&&ab.parentElement;   // (15. 11.) aktivní záložka vidět i na telefonu
     if(sn && (ab.offsetLeft<sn.scrollLeft || ab.offsetLeft+ab.offsetWidth>sn.scrollLeft+sn.clientWidth)) sn.scrollLeft=ab.offsetLeft-8; }
-  if(!rendered[name]){rendered[name]=true; if(name==='hraci')renderHraci(); if(name==='tresty')renderTresty(); if(name==='koncovky')renderKoncovky(); if(name==='clutch')renderClutch(); if(name==='cestovani')renderCestovani(); if(name==='nhl')loadNhl(); if(name==='myty')renderMyty();}
+  if(!rendered[name]){rendered[name]=true; if(name==='hraci')renderHraci(); if(name==='tresty')renderTresty(); if(name==='koncovky')renderKoncovky(); if(name==='clutch')renderClutch(); if(name==='cestovani')renderCestovani(); if(name==='navstevnost')renderNavstevnost(); if(name==='nhl')loadNhl(); if(name==='myty')renderMyty();}
   else setTimeout(()=>document.querySelectorAll('#panel-'+name+' .js-plotly-plot').forEach(g=>{try{Plotly.Plots.resize(g);}catch(_){}}),40);
   window.scrollTo(0,0);
+}
+
+
+/* ---------- (2. 12.) 🏟️ NÁVŠTĚVNOST — navstevnost.json + insights_navstevnost.json z build.R ----------
+   Načítá se až při otevření záložky. Bez souboru (starší build / chybí statistiky zápasů) jen hláška
+   a přesunutá karta „Návštěvnost a body doma“ z analytika_liga.json. Bez historie se schovají sloupce Loni. */
+let NAV=null, INS_NAV=[], navTym=null;
+const NAV_V={V:['výhra','#4CAF82'],VP:['výhra po prodl.','#9ED9BC'],PP:['prohra po prodl.','#E9A3A3'],P:['prohra','#E05555']};
+const navPct=(v,znam)=>v==null||isNaN(v)?'—':(znam&&v>0?'+':(v<0?'−':''))+f1(Math.abs(v))+' %';
+const navBarva=v=>v==null||isNaN(v)||Math.abs(v)<0.05?'':(v>0?'nv-plus':'nv-minus');
+const navRozsah=v=>{ const f=v.filter(x=>x!=null&&isFinite(x)), lo=Math.min(0,...f), hi=Math.max(0,...f), sp=(hi-lo)||1; return [lo-sp*0.32, hi+sp*0.22]; };
+const navEsc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function renderNavstevnost(){
+  try{ const [n,i]=await Promise.all([loadJSON('navstevnost.json'),loadJSON('insights_navstevnost.json').catch(()=>[])]); NAV=n; INS_NAV=Array.isArray(i)?i:[]; }
+  catch(e){ NAV=null; INS_NAV=[]; }
+  try{ if(LIGA) navst(); else emptyBox('c-navst','Zatím bez dat.'); }catch(e){ console.error('navst',e); }
+  const karty=['nv-tymy-card','nv-zap-card','nv-kola-card','nv-forma-card','nv-souper-card','nv-den-card'];
+  if(!NAV||!Array.isArray(NAV.tymy)||!NAV.tymy.length){
+    console.warn('navstevnost.json chybí — pusť novou verzi build.R (potřebuje zapasy_statistiky.csv).');
+    karty.forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+    document.getElementById('nv-chybi').style.display=''; return;
+  }
+  renderInsights('insight-navst', INS_NAV, NAV.tymy.map(r=>r.Tym));
+  const krok=(f,id)=>{ try{ f(); }catch(e){ console.error(id,e); const el=document.getElementById(id); if(el) el.style.display='none'; } };
+  krok(navTabulka,'nv-tymy-card'); krok(navVyber,'nv-zap-card'); krok(navKola,'nv-kola-card');
+  krok(navForma,'nv-forma-card'); krok(navSouperi,'nv-souper-card'); krok(navDny,'nv-den-card');
+}
+function navTabulka(){
+  const L=NAV.liga||{}, maLoni=NAV.tymy.some(r=>r.Loni!=null);
+  document.querySelectorAll('#nv-tymy-card .nv-loni').forEach(el=>el.style.display=maLoni?'':'none');
+  document.getElementById('nv-liga').innerHTML=`Celá liga zatím <b>${tis(L.celkem)}</b> diváků, v průměru <b>${tis(L.prumer)}</b> na zápas`+
+    (L.prumer_loni!=null?` (loni ${tis(L.prumer_loni)}, <span class="${navBarva(L.zmena_loni_pct)}">${navPct(L.zmena_loni_pct,true)}</span>)`:'')+
+    `, haly zaplněné na ${f1(L.zapl_pct)} %, vyprodáno ${L.vyprodano}×.`;
+  const tr=r=>r.Trend_pct==null?'<span class="nv-sub">málo zápasů</span>':`<span class="${navBarva(r.Trend_pct)}" title="1. polovina ${tis(r.Prum_1)} → 2. polovina ${tis(r.Prum_2)}">${navPct(r.Trend_pct,true)}</span>`;
+  document.getElementById('t-navst').innerHTML=NAV.tymy.map((r,i)=>`<tr>
+    <td>${i+1}</td><td style="font-weight:600;white-space:nowrap">${navEsc(r.Tym)}</td>
+    <td style="font-family:var(--font-mono);color:var(--gold);font-weight:600">${tis(r.Prum)}</td>
+    <td style="font-family:var(--font-mono)">${r.Zapl_pct==null?'—':f1(r.Zapl_pct)+' %'}</td>
+    <td style="font-family:var(--font-mono)">${r.Vyprodano>0?r.Vyprodano+'×':'—'}</td>
+    <td style="font-family:var(--font-mono);white-space:nowrap" title="${navEsc(r.Min_d)} s týmem ${navEsc(r.Min_s)}">${tis(r.Min)}</td>
+    <td style="font-family:var(--font-mono);white-space:nowrap" title="${navEsc(r.Max_d)} s týmem ${navEsc(r.Max_s)}">${tis(r.Max)}</td>
+    <td style="font-family:var(--font-mono);white-space:nowrap">${tr(r)}</td>
+    ${maLoni?`<td style="font-family:var(--font-mono)">${tis(r.Loni)}</td><td style="font-family:var(--font-mono);white-space:nowrap"><span class="${navBarva(r.Zmena_loni_pct)}">${navPct(r.Zmena_loni_pct,true)}</span></td>`:''}
+    <td style="font-family:var(--font-mono)">${tis(r.Venku)}</td></tr>`).join('');
+  const P=NAV.pravidla||{};
+  document.getElementById('nv-tymy-pozn').innerHTML=`<b>V sezóně</b> = druhá polovina domácích zápasů proti první (od ${P.trend_min||6} zápasů). `+
+    (maLoni?`<b>Loni</b> = průměr za celou základní část ${navEsc(L.loni||'')} — letos je za námi teprve část sezóny, rozdíl pár procent proto neber moc vážně. `:'')+
+    `<b>Venku</b> = kolik lidí v průměru chodí na zápasy týmu u soupeře. Najetím na nejmenší a největší návštěvu uvidíš, s kým to bylo.`;
+}
+function navVyber(){
+  const sel=document.getElementById('nv-tym'), tymy=NAV.tymy.map(r=>r.Tym).filter(t=>NAV.zapasy&&NAV.zapasy[t]);
+  if(!tymy.length){ document.getElementById('nv-zap-card').style.display='none'; return; }
+  if(!navTym||!tymy.includes(navTym)) navTym=tymy[0];
+  sel.innerHTML=[...tymy].sort((a,b)=>a.localeCompare(b,'cs')).map(t=>`<option value="${navEsc(t)}"${t===navTym?' selected':''}>${navEsc(t)}</option>`).join('');
+  sel.onchange=()=>{ navTym=sel.value; navZapasy(); navHist(); };
+  document.getElementById('nv-zap-leg').innerHTML=Object.values(NAV_V).map(([l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')+
+    `<span><i style="background:transparent;border-top:2px solid #8FA3B0;height:0;border-radius:0"></i>kapacita</span><span><i style="background:transparent;border-top:2px dashed #D4A843;height:0;border-radius:0"></i>průměr</span>`;
+  navZapasy(); navHist();
+}
+function navZapasy(){
+  const Z=(NAV.zapasy&&NAV.zapasy[navTym])||[], T=NAV.tymy.find(r=>r.Tym===navTym)||{};
+  if(!Z.length){ emptyBox('c-nv-zap','Zatím bez domácích zápasů.'); return; }
+  const x=Z.map((r,i)=>i), lab=Z.map(r=>String(r.d||'').replace(/^\S+\s/,''));
+  const kap=Z.map(r=>r.kap), ymax=Math.max(...Z.map(r=>r.div),...kap.filter(v=>v!=null))*1.1;
+  const tr=[{type:'bar',x,y:Z.map(r=>r.div),marker:{color:Z.map(r=>(NAV_V[r.v]||['','#3AADAD'])[1])},
+    hoverinfo:'text',hovertext:Z.map(r=>`${navEsc(r.d)} · ${navEsc(r.s)}<br>${tis(r.div)} diváků${r.kap?` (${f1(r.div/r.kap*100)} % haly)`:''}`+
+      `<br>${r.v&&NAV_V[r.v]?NAV_V[r.v][0]:'výsledek neznámý'}${r.f!=null?`<br>forma před zápasem: ${r.f} % bodů`:''}`)}];
+  if(kap.some(v=>v!=null)) tr.push({type:'scatter',mode:'lines',x,y:kap,line:{color:'#8FA3B0',width:2,shape:'hvh'},hoverinfo:'skip'});
+  const sh=T.Prum?[{type:'line',xref:'paper',x0:0,x1:1,y0:T.Prum,y1:T.Prum,line:{color:'rgba(212,168,67,0.85)',dash:'dash',width:1.5}}]:[];
+  Plotly.newPlot('c-nv-zap',tr,Object.assign({},BASE_LAYOUT,{showlegend:false,bargap:0.25,margin:{l:52,r:10,t:10,b:58},shapes:sh,
+    xaxis:{...AX_LOCK,tickmode:'array',tickvals:x,ticktext:lab,tickangle:-50,color:'#4A6070',tickfont:{family:'JetBrains Mono',size:9}},
+    yaxis:{...AX_LOCK,range:[0,ymax],tickformat:',d',color:'#4A6070',gridcolor:'rgba(42,139,139,0.1)',tickfont:{family:'JetBrains Mono',size:10}}}),LOCK_CONFIG);
+}
+function navHist(){
+  const H=NAV.historie, w=document.getElementById('nv-hist-wrap');
+  const T=H&&H.tymy?H.tymy[navTym]:null;
+  if(!H||!Array.isArray(H.liga)||!H.liga.length){ w.style.display='none'; return; }
+  w.style.display='';
+  const cv=[].concat(H.covid||[]);   // jedna sezóna přijde z JSONu jako text, víc jako pole
+  const cov=cv.length?` ${cv.length===1?'Sezóna':'Sezóny'} ${cv.join(', ')} ${cv.length===1?'měla':'měly'} covidová omezení (šedě).`:'';
+  document.getElementById('nv-hist-sub').textContent=`Průměr na domácí zápas za základní část, letos zatím. Čárkovaně celá liga.${cov}`;
+  const S=H.sezony||H.liga.map(r=>r.s), mk=(r,c)=>r.covid?'#5A6B78':c;
+  const tr=[{type:'scatter',mode:'lines+markers',name:'Liga',x:H.liga.map(r=>r.s),y:H.liga.map(r=>r.p),line:{color:'#8FA3B0',dash:'dash',width:1.5},
+    marker:{size:6,color:H.liga.map(r=>mk(r,'#8FA3B0'))},hoverinfo:'text',hovertext:H.liga.map(r=>`Liga ${r.s}: ${tis(r.p)} diváků na zápas${r.covid?' (covid)':''}`)}];
+  if(T&&T.length) tr.push({type:'scatter',mode:'lines+markers+text',name:navTym,x:T.map(r=>r.s),y:T.map(r=>r.p),line:{color:'#3AADAD',width:2.5},
+    marker:{size:9,color:T.map(r=>mk(r,'#3AADAD'))},text:T.map(r=>r.covid?'':tis(r.p)),textposition:'top center',textfont:{family:'JetBrains Mono',size:9,color:'#8FA3B0'},cliponaxis:false,
+    hoverinfo:'text',hovertext:T.map(r=>`${navEsc(navTym)} ${r.s}${r.s===S[S.length-1]?' (zatím)':''}: ${tis(r.p)} diváků na zápas${r.covid?' (covid)':''}`)});
+  const ys=[...H.liga.map(r=>r.p),...(T||[]).map(r=>r.p)];
+  Plotly.newPlot('c-nv-hist',tr,Object.assign({},BASE_LAYOUT,{showlegend:false,margin:{l:52,r:16,t:22,b:36},
+    xaxis:{...AX_LOCK,type:'category',categoryorder:'array',categoryarray:S,showgrid:false,color:'#4A6070',tickfont:{family:'JetBrains Mono',size:10}},
+    yaxis:{...AX_LOCK,range:[0,Math.max(...ys)*1.18],tickformat:',d',color:'#4A6070',gridcolor:'rgba(42,139,139,0.1)',tickfont:{family:'JetBrains Mono',size:10}}}),LOCK_CONFIG);
+}
+function navKola(){
+  const K=NAV.kola||[]; if(!K.length){ document.getElementById('nv-kola-card').style.display='none'; return; }
+  Plotly.newPlot('c-nv-kola',[{type:'bar',x:K.map(r=>r.k),y:K.map(r=>r.index-100),base:100,
+    marker:{color:K.map(r=>r.index>=100?'#3AADAD':'#C9626B')},
+    hoverinfo:'text',hovertext:K.map(r=>`${r.k}. kolo (od ${navEsc(r.od)})<br>index ${f1(r.index)}<br>Ø ${tis(r.prumer)} diváků · ${r.n} ${sk(r.n,'zápas','zápasy','zápasů')}`)}],
+    Object.assign({},BASE_LAYOUT,{showlegend:false,bargap:0.2,margin:{l:44,r:10,t:10,b:40},
+      shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:100,y1:100,line:{color:'rgba(232,239,244,0.5)',width:1}}],
+      xaxis:{...AX_LOCK,title:{text:'kolo',font:{size:11,color:'#4A6070'}},dtick:K.length>16?2:1,color:'#4A6070',tickfont:{family:'JetBrains Mono',size:10}},
+      yaxis:{...AX_LOCK,color:'#4A6070',gridcolor:'rgba(42,139,139,0.1)',tickfont:{family:'JetBrains Mono',size:10}}}),LOCK_CONFIG);
+}
+function navForma(){
+  const F=NAV.forma||{}, P=F.pasma||[];
+  if(!P.length||!(F.n>0)){ document.getElementById('nv-forma-card').style.display='none'; return; }
+  document.getElementById('nv-forma-sub').textContent=`O kolik procent víc nebo méně lidí přijde proti průměru týmu podle toho, kolik bodů tým získal v posledních ${F.posl||5} zápasech. Jen haly, které nebývají plné (v průměru pod ${F.prah_plno||90} %) — do plných se víc lidí nevejde.`;
+  const pop={spatna:'špatná forma<br>(do 1/3 bodů)',prumer:'průměrná',dobra:'dobrá forma<br>(nad 2/3 bodů)'};
+  const bar={spatna:'#C9626B',prumer:'#5E7F8E',dobra:'#3AADAD'};
+  Plotly.newPlot('c-nv-forma',[{type:'bar',x:P.map(r=>pop[r.p]||r.l),y:P.map(r=>r.d),marker:{color:P.map(r=>bar[r.p]||'#3AADAD')},
+    text:P.map(r=>navPct(r.d,true)),textposition:'outside',cliponaxis:false,textfont:{family:'JetBrains Mono',size:12,color:'#E8EFF4'},
+    hoverinfo:'text',hovertext:P.map(r=>`${navEsc(r.l)}: ${navPct(r.d,true)} proti průměru týmu<br>${r.n} ${sk(r.n,'zápas','zápasy','zápasů')}`)}],
+    Object.assign({},BASE_LAYOUT,{showlegend:false,margin:{l:44,r:10,t:24,b:52},
+      shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:0,y1:0,line:{color:'rgba(232,239,244,0.5)',width:1}}],
+      xaxis:{...AX_LOCK,color:'#8FA3B0',tickfont:{family:'DM Sans',size:11}},
+      yaxis:{...AX_LOCK,ticksuffix:' %',range:navRozsah(P.map(r=>r.d)),color:'#4A6070',gridcolor:'rgba(42,139,139,0.1)',tickfont:{family:'JetBrains Mono',size:10},zeroline:false}}),LOCK_CONFIG);
+  const R=F.regrese, t=[];
+  t.push(`Počet zápasů v pásmech: ${P.map(r=>`${r.l} ${r.n}`).join(', ')}.`);
+  if(R) t.push(`Po odečtení vlivu soupeře a dne v týdnu vychází rozdíl mezi formou 20 % a 80 % bodů na <b>${navPct(R.rozdil,true)}</b> diváků. `+
+    (R.jiste?'To už je statisticky průkazné.':'Zatím to ale může být i náhoda — po delší části sezóny bude jasněji.'));
+  if(F.tymu>0) t.push(`Návštěva jde s formou nahoru nebo se nemění u ${F.kladne} z ${F.tymu} týmů.`);
+  const pl=[].concat(F.plne||[]); if(pl.length) t.push(`Bez plných hal: ${pl.map(navEsc).join(', ')}.`);
+  document.getElementById('nv-forma-pozn').innerHTML=t.join(' ');
+}
+function navSouperi(){
+  const d=[...(NAV.souperi||[])].sort((a,b)=>a.d-b.d);
+  if(!d.length){ document.getElementById('nv-souper-card').style.display='none'; return; }
+  hbar('c-nv-souper',d,'d','Tym',{colors:d.map(r=>r.d>=0?'#3AADAD':'#C9626B'),txt:r=>navPct(r.d,true),
+    hover:r=>`${navEsc(r.Tym)} jako host: ${navPct(r.d,true)} diváků proti průměru domácích<br>${r.n} ${sk(r.n,'zápas','zápasy','zápasů')}`,
+    xaxis:{ticksuffix:' %'},margin:{l:105,r:56,t:10,b:30}});
+}
+function navDny(){
+  const d=(NAV.dny||[]).filter(r=>r.n>=5);
+  if(d.length<2){ document.getElementById('nv-den-card').style.display='none'; return; }
+  const jm={po:'pondělí',út:'úterý',st:'středa',čt:'čtvrtek',pá:'pátek',so:'sobota',ne:'neděle'};
+  Plotly.newPlot('c-nv-den',[{type:'bar',x:d.map(r=>jm[r.den]||r.den),y:d.map(r=>r.d),marker:{color:d.map(r=>r.d>=0?'#3AADAD':'#C9626B')},
+    text:d.map(r=>navPct(r.d,true)),textposition:'outside',cliponaxis:false,textfont:{family:'JetBrains Mono',size:11,color:'#E8EFF4'},
+    hoverinfo:'text',hovertext:d.map(r=>`${jm[r.den]||r.den}: ${navPct(r.d,true)} proti průměru domácích<br>${r.n} ${sk(r.n,'zápas','zápasy','zápasů')}`)}],
+    Object.assign({},BASE_LAYOUT,{showlegend:false,margin:{l:44,r:10,t:24,b:40},
+      shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:0,y1:0,line:{color:'rgba(232,239,244,0.5)',width:1}}],
+      xaxis:{...AX_LOCK,color:'#8FA3B0',tickfont:{family:'DM Sans',size:11}},
+      yaxis:{...AX_LOCK,ticksuffix:' %',range:navRozsah(d.map(r=>r.d)),color:'#4A6070',gridcolor:'rgba(42,139,139,0.1)',tickfont:{family:'JetBrains Mono',size:10},zeroline:false}}),LOCK_CONFIG);
 }
 
 /* ---------- (15. 11.) 🔍 MÝTY PROTI DATŮM — myty.json z build.R ----------
@@ -1102,7 +1312,7 @@ const ROZ_LIGA=[
   {t:'Síla, nebo štěstí', c:[['stesti-card','🍀 Štěstí, nebo forma?'],['regrese-card','Body vs zasloužené'],['tj-card','🧮 Tabulka jinak'],['uz-card','🗺️ Územní převaha'],['str-card','Střelba týmů'],['efekt-card','Gólová efektivita']]},
   {t:'Průběh zápasů', c:[['vedeni-card','Čas ve vedení'],['drama-card','Drama Index'],['tesne-card','Těsné zápasy'],['odpoved-card','Odpověď po gólu'],['stav-card','🎯 Kdy padají góly'],['kdy-card','📊 Kdy skórují týmy']]},
   {t:'Přesilovky a tresty', c:[['stnet-card','Speciální formace celkem'],['pp-card','⚡ Přesilovka'],['pk-card','🛡️ Oslabení'],['osl-card','Góly v oslabení'],['disc-card','Disciplína'],['tlak-card','Čas v přesilovce a oslabení']]},
-  {t:'Celá liga', c:[['vyvoj-card','📈 Vývoj produktivity'],['vyrov-card','⚖️ Vyrovnanost'],['otsn-card','🥅 Prodloužení a nájezdy'],['vysl-card','🔢 Nejčastější výsledky'],['navst-card','Návštěvnost']]}
+  {t:'Celá liga', c:[['vyvoj-card','📈 Vývoj produktivity'],['vyrov-card','⚖️ Vyrovnanost'],['otsn-card','🥅 Prodloužení a nájezdy'],['vysl-card','🔢 Nejčastější výsledky']]}
 ];
 function rozcestnik(){
   const panel=document.getElementById('panel-liga'), roz=document.getElementById('liga-roz'), body=document.getElementById('liga-roz-body');
@@ -1160,10 +1370,10 @@ function renderInsights(boxId, data, names){
 
 function renderLiga(){
   renderInsights('insight-liga', INS_LIGA, ligaNames());
-  if(!LIGA){console.warn('analytika_liga.json chybí — kartu build.R nevygeneroval.');['c-vedeni','c-drama','c-pdo','c-tesne','c-stnet','c-odpoved','c-efekt','c-disc','c-tlak','c-navst'].forEach(id=>emptyBox(id,'Tahle karta se odemkne, až bude odehráno víc zápasů.'));return;}
+  if(!LIGA){console.warn('analytika_liga.json chybí — kartu build.R nevygeneroval.');['c-vedeni','c-drama','c-pdo','c-tesne','c-stnet','c-odpoved','c-efekt','c-disc','c-tlak'].forEach(id=>emptyBox(id,'Tahle karta se odemkne, až bude odehráno víc zápasů.'));return;}
   casVedeni(); drama(); stesti(); pdo(); tesne(); stnet(); specialky(); tabJinak();
   try{ uzemi(); }catch(e){ console.error('uzemi',e); document.getElementById('uz-card').style.display='none'; }
-  oslabeni(); odpoved(); efekt(); strelba(); disciplina(); tlak(); navst();
+  oslabeni(); odpoved(); efekt(); strelba(); disciplina(); tlak();   // (2. 12.) navst() je v záložce Návštěvnost
 }
 function hbar(id,d,xkey,namekey,opts){opts=opts||{};
   if(!d||!d.length){emptyBox(id,'Zatím bez dat.');return;}
