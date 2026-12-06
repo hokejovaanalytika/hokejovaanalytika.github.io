@@ -671,17 +671,34 @@ async function init(){
     if(!GM.historie)console.warn('gm_mod.json: chybí historie šancí (starší build.R).');
     const teams=[...GM.teams].sort((a,b)=>a.Tym.localeCompare(b.Tym,'cs'));
     gmTeam=GM.teams.slice().sort((a,b)=>a.Poradi-b.Poradi)[0].Tym;
+    // (5. 12.) odkaz rovnou na tým a záložku: gm-mod.html#kadr=sparta (záložky cil, vyhled, opt, kadr, srov)
+    const odkaz=gmCtiHash(location.hash);
+    if(odkaz&&odkaz.tym) gmTeam=odkaz.tym;
     document.getElementById('gm-team').innerHTML=teams.map(t=>`<option value="${t.Tym}"${t.Tym===gmTeam?' selected':''}>${t.Tym}</option>`).join('');
-    document.getElementById('gm-team').onchange=e=>{gmTeam=e.target.value;refresh();};
+    document.getElementById('gm-team').onchange=e=>{gmTeam=e.target.value;refresh();gmZapisHash();};
     document.querySelectorAll('#gm-goal button').forEach(b=>b.addEventListener('click',()=>{gmCil=b.dataset.cil;document.querySelectorAll('#gm-goal button').forEach(x=>x.classList.toggle('active',x.dataset.cil===gmCil));refresh();}));
-    document.querySelectorAll('.subnav button[data-tab]').forEach(b=>b.addEventListener('click',()=>showSub(b.dataset.tab)));
+    document.querySelectorAll('.subnav button[data-tab]').forEach(b=>b.addEventListener('click',()=>{showSub(b.dataset.tab);gmZapisHash();}));
     refresh();
+    if(odkaz) showSub(odkaz.tab);
     // (28. 10.) gm-mod.html#vymena=vala-mccormack otevře rovnou rozbor výměny
-    if(/^#vymena/.test(location.hash)) showSub('vymena');
+    else if(/^#vymena/.test(location.hash)) showSub('vymena');
     // (17. 11.) gm-mod.html#whatif (z Laboratoře) otevře Optimalizaci a sjede na What If simulátor
     else if(/^#whatif/.test(location.hash)){ showSub('opt'); setTimeout(()=>{ const c=document.getElementById('whatif'); if(c) c.scrollIntoView({block:'start'}); }, 150); }
     document.getElementById('vym-swap').onclick=()=>{ if(VYM&&vymPlatne()){ [vymA,vymB]=[vymB,vymA]; vymUkazka=null; vymKresli(); } };
   }catch(e){console.error(e);document.querySelector('main').innerHTML='<div class="card" style="color:var(--loss);padding:24px">⚠️ '+e.message+'</div>';}
+}
+// (5. 12.) odkaz na tým a záložku — adresa se po přepnutí týmu / záložky sama aktualizuje, takže jde rovnou zkopírovat
+const GM_ZALOZKY=['cil','vyhled','opt','kadr','srov'];
+const gmSlug=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+function gmCtiHash(h){
+  const m=/^#([a-z]+)(?:=([a-z0-9-]+))?$/.exec(h||''); if(!m||!GM_ZALOZKY.includes(m[1])) return null;
+  const t=m[2]&&GM&&GM.teams?GM.teams.find(x=>gmSlug(x.Tym)===m[2]):null;
+  return {tab:m[1], tym:t?t.Tym:null};
+}
+function gmZapisHash(){
+  const a=document.querySelector('.subnav button[data-tab].active'); const tab=a?a.dataset.tab:'cil';
+  if(!GM_ZALOZKY.includes(tab)) return;   // Výměna má vlastní adresu #vymena=…
+  try{ history.replaceState(null,'',location.pathname+location.search+'#'+tab+'='+gmSlug(gmTeam)); }catch(_){ }
 }
 function showSub(name){
   document.querySelectorAll('.subpanel').forEach(p=>p.classList.remove('active'));
